@@ -21,7 +21,7 @@ import { rivalrySundays } from "@/lib/sundayline";
 import { AroundTheHouse } from "@/components/matchup/AroundTheHouse";
 import { ScoreTicker } from "@/components/matchup/ScoreTicker";
 import { scoreCardText } from "@/lib/share";
-import { board, NOW, RIVALRIES, STAGES, THREAD, type Stage } from "@/lib/fixtures/sunday";
+import { board, NOW, playoffFixture, RIVALRIES, STAGES, THREAD, type Stage } from "@/lib/fixtures/sunday";
 import { freshness, slateLine, talkTeaser, type ScoreCard } from "@/lib/scoreboard";
 
 
@@ -66,7 +66,11 @@ export default function MatchupsPreviewPage() {
   // The fixture must not open a share sheet or touch the clipboard, so it
   // shows what would have been sent instead.
   const [sent, setSent] = useState<string | null>(null);
-  const b = board(stage);
+  // The same afternoon as a quarterfinal week: rounds, seeds, byes and the
+  // consolation tables, through the same component the live board uses.
+  const [season, setSeason] = useState<"regular" | "playoffs">("regular");
+  const po = season === "playoffs" ? playoffFixture(board(stage)) : null;
+  const b = po?.board ?? board(stage);
   const note = STAGES.find((s) => s.key === stage)!.note;
 
   return (
@@ -90,6 +94,15 @@ export default function MatchupsPreviewPage() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="segmented" style={{ width: "max-content" }}>
+          <button className="segmented__opt" data-on={season === "regular"} onClick={() => setSeason("regular")}>
+            Regular season
+          </button>
+          <button className="segmented__opt" data-on={season === "playoffs"} onClick={() => setSeason("playoffs")}>
+            Quarterfinals
+          </button>
         </div>
 
         <p className="prose" style={{ margin: 0, fontSize: "var(--t-small)" }}>{note}</p>
@@ -121,6 +134,7 @@ export default function MatchupsPreviewPage() {
 
         {tab === "board" && <Scoreboard
           board={b}
+          playoffs={po?.playoffs}
           onShare={(c) => setSent(scoreCardText(c, "Main Street Steakhouse", b.week, "https://steakhouse.football"))}
           now={NOW}
           talk={(c) => <FixtureTalk card={c} />}

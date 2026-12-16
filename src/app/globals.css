@@ -3222,6 +3222,61 @@ html[data-curtain="1"] .tt [data-i="7"] { animation-delay: 1.06s; }
   line-height: 1.45;
 }
 
+/* --- the playoffs ------------------------------------------------------- */
+/* December dresses the same cards: a gold rule along the top of every bracket
+   game, the round named in the corner, seeds ahead of names, and the
+   consolation tables set back so they never read as a season on the line. */
+.po-head { display: grid; gap: 6px; padding: var(--s2) 0 var(--s1); }
+.po-head__title {
+  margin: 0; font: 500 var(--t-title)/1.05 var(--serif); letter-spacing: -0.01em; color: var(--wine);
+}
+.po-head__line { margin: 0; font: 400 var(--t-body)/1.5 var(--serif); color: var(--muted); max-width: 56ch; }
+
+.sb[data-round="quarterfinal"], .sb[data-round="semifinal"],
+.sb[data-round="final"], .sb[data-round="third"] {
+  border-top: 3px solid var(--gold-lit);
+}
+.sb[data-round="final"] {
+  background: linear-gradient(180deg, var(--gold-haze), var(--ink-1) 140px);
+  border-color: var(--gold-dim);
+  border-top-color: var(--gold-lit);
+}
+.sb[data-round="consolation"] { background: var(--ink-2); box-shadow: none; }
+.sb[data-round="consolation"] .sb__line { color: var(--muted); }
+
+.sb__round {
+  font: 700 var(--t-micro) var(--sans); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--gold); white-space: nowrap; margin-bottom: calc(-1 * var(--s2));
+}
+.sb__round[data-round="final"] { color: var(--wine); }
+.sb__round[data-round="consolation"] { color: var(--dim); }
+
+.sb__seed {
+  display: inline-block; min-width: 1.6em; margin-right: 6px; padding: 0 5px;
+  border-radius: 999px; background: var(--gold-wash); color: var(--gold);
+  font: 700 var(--t-micro)/1.6 var(--sans); text-align: center; vertical-align: 2px;
+}
+
+.sb__stakes {
+  margin: 0; font-size: var(--t-small); font-weight: 600; color: var(--gold);
+}
+.sb__stakes[data-round="final"] { color: var(--wine); }
+.sb__stakes[data-round="consolation"] { color: var(--dim); font-weight: 500; }
+
+.po-bye { display: grid; gap: var(--s3); }
+.po-bye--row {
+  padding: var(--s3) var(--s5); border: 1px dashed var(--gold-dim); border-radius: var(--r);
+  background: var(--gold-haze);
+}
+.po-bye__row { display: grid; gap: 6px; }
+.po-bye__line { margin: 0; font: 400 var(--t-small)/1.5 var(--serif); color: var(--muted); }
+.po-bye[data-hero="true"] .po-bye__line { font-size: var(--t-body); color: var(--cream); }
+
+.po-consolation { opacity: 0.92; }
+
+/* The week strip: playoff weeks carry the gold. */
+.segmented__opt[data-playoff="true"]:not([data-on="true"]) { color: var(--gold); font-weight: 700; }
+
 /* --- the stat strip ----------------------------------------------------- */
 .sb__strip {
   display: grid;

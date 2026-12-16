@@ -221,3 +221,36 @@ test("before kickoff it sends the projections, not a nil-nil", async ({ page }) 
 
   await expect(page.locator("pre.note")).toContainText(/Ray \(proj\. [\d.]+\) vs\. Dev \(proj\. [\d.]+\)/);
 });
+
+test("a quarterfinal week reads like one", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/preview/matchups");
+  await page.getByRole("button", { name: "Quarterfinals", exact: true }).click();
+
+  // The week says what it is, and what it is for.
+  await expect(page.locator(".po-head__title")).toHaveText("Quarterfinals");
+  await expect(page.locator(".po-head__line")).toContainText("Win or go home");
+
+  // Your game is still on top, named as a quarterfinal, seeds on both sides,
+  // and it says who is waiting: the 3 seed's winner gets the 2.
+  const hero = page.locator(".sb[data-hero='true']");
+  await expect(hero).toHaveAttribute("data-round", "quarterfinal");
+  await expect(hero.locator(".sb__round")).toHaveText("Quarterfinal");
+  await expect(hero.locator(".sb__seed")).toHaveText(["6", "3"]);
+  await expect(hero.locator(".sb__stakes")).toHaveText(
+    "Winner gets (2) Ribeye Rebellion in the semifinals. Loser is done.");
+
+  // The byes are named, not missing, with who they get.
+  const byes = page.locator(".po-bye--row");
+  await expect(byes).toHaveCount(2);
+  await expect(byes.first()).toContainText("Tomahawk Club");
+  await expect(byes.first()).toContainText("Gets the winner of (4) Gridiron Butchers vs (5) Prime Cut.");
+
+  // And the game that counts for nothing is set apart and says so.
+  const consolation = page.locator("section[aria-label='Consolation'] .sb");
+  await expect(consolation).toHaveCount(1);
+  await expect(consolation.locator(".sb__stakes")).toHaveText("Out of the bracket. This one is for pride.");
+
+  expect(errors).toEqual([]);
+});

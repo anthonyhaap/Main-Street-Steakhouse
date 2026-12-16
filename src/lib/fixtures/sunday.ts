@@ -17,6 +17,7 @@
  * lineups are invented, and the managers are not real people.
  */
 
+import type { PlayoffWeek } from "@/lib/playoffweek";
 import type { WeekRivalries } from "@/lib/history";
 import type {
   ScoreCard, ScoreSide, ScoreStarter, Scoreboard as Board, Talk, ThreadMessage,
@@ -333,5 +334,30 @@ export function board(stage: Stage): Board {
     projections_updated_at: new Date(NOW - 5 * H).toISOString(),
     now: new Date(NOW).toISOString(),
     generated_at: new Date(NOW).toISOString(),
+  };
+}
+
+/**
+ * The same Sunday as a quarterfinal week, for `/preview/matchups`. Your team
+ * is the 3 seed at home to the 6; Marcus and Anthony meet as 5 and 4; Tom and
+ * Nate are out of the bracket and play for pride. Two invented teams hold the
+ * byes, because a real 1 and 2 would be nobody's in this league.
+ */
+export function playoffFixture(b: Board): { board: Board; playoffs: PlayoffWeek } {
+  const wk = 15;
+  return {
+    board: { ...b, week: wk, games: { ...b.games, week: wk }, matchups: b.matchups.map((c) => ({ ...c, week: wk })) },
+    playoffs: {
+      week: wk,
+      games: {
+        m1: { round: "quarterfinal", home_seed: 3, away_seed: 6 },
+        m2: { round: "quarterfinal", home_seed: 4, away_seed: 5 },
+        m3: { round: "consolation", home_seed: 7, away_seed: 10 },
+      },
+      byes: [
+        { team_id: "t7", name: "Tomahawk Club", manager_name: "Luis", logo_path: null, seed: 1 },
+        { team_id: "t8", name: "Ribeye Rebellion", manager_name: "Sam", logo_path: null, seed: 2 },
+      ],
+    },
   };
 }

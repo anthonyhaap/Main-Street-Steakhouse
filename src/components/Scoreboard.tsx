@@ -26,15 +26,24 @@ import { PlayerBadge } from "@/components/PlayerBadge";
 import { crestUrl } from "@/lib/crest";
 import { Seal, TeamLink, useCountUp } from "@/components/ui";
 import {
+  byeLine, gameOf, inBracket, isPlayoffWeek, roundName, stakesLine, weekLine, weekTitle,
+  type ByeTeam, type PlayoffGame, type PlayoffWeek,
+} from "@/lib/playoffweek";
+import {
   benchOf, boxScoreLine, cardLine, cardState, gameMark, hasProblem, kickLabel, leader,
   pctLabel, projectedFinal, stillToPlay, topPerformer, versusProjection, winOdds, fmt1,
   type ScoreCard, type ScoreSide, type ScoreStarter, type Scoreboard as Board,
   type WinOdds,
 } from "@/lib/scoreboard";
 
-export function Scoreboard({ board, now, talk, rivalry, onShare }: {
+export function Scoreboard({ board, now, talk, rivalry, onShare, playoffs }: {
   board: Board;
   now: number;
+  /**
+   * Rounds, seeds and byes for a playoff week, from `ff_playoff_week`. Null
+   * or empty in the regular season, and the board is exactly what it was.
+   */
+  playoffs?: PlayoffWeek | null;
   /**
    * The thread for a card. A slot rather than a component, because the live
    * one fetches and posts and this file has to stay renderable from a fixture
@@ -51,6 +60,11 @@ export function Scoreboard({ board, now, talk, rivalry, onShare }: {
 }) {
   const mine = board.matchups.find((m) => m.mine) ?? null;
   const rest = board.matchups.filter((m) => m !== mine);
+
+  if (isPlayoffWeek(playoffs)) {
+    return <PlayoffBoard board={board} p={playoffs} mine={mine} rest={rest} now={now}
+                         talk={talk} rivalry={rivalry} onShare={onShare} />;
+  }
 
   return (
     <>
@@ -76,9 +90,112 @@ export function Scoreboard({ board, now, talk, rivalry, onShare }: {
   );
 }
 
+/* -------------------------------------------------------------- playoffs -- */
+
+/**
+ * The board in December. Same cards, different room: a headline that says
+ * what week it is, the bracket games together under it, the byes named rather
+ * than missing, and the consolation tables set apart and quieter, because a
+ * game that counts for nothing should not look like one that ends a season.
+ *
+ * Your game stays on top whichever room it is in. If you are on a bye, the
+ * top of the board says so and says who you get.
+ */
+function PlayoffBoard({ board, p, mine, rest, now, talk, rivalry, onShare }: {
+  board: Board;
+  p: PlayoffWeek;
+  mine: ScoreCard | null;
+  rest: ScoreCard[];
+  now: number;
+  talk?: (c: ScoreCard) => React.ReactNode;
+  rivalry?: (c: ScoreCard) => React.ReactNode;
+  onShare?: (c: ScoreCard) => void;
+}) {
+  const bracket = rest
+    .filter((c) => inBracket(gameOf(p, c)))
+    .sort((a, b) => order(gameOf(p, a)) - order(gameOf(p, b)));
+  const consolation = rest.filter((c) => !inBracket(gameOf(p, c)));
+  const myBye = p.byes.find((b) => b.team_id === board.my_team_id) ?? null;
+  const otherByes = p.byes.filter((b) => b !== myBye);
+  // Counted across the whole week, your own game included, so the number
+  // means "games left in the bracket" and not "games below this line".
+  const games = bracket.length + (mine && inBracket(gameOf(p, mine)) ? 1 : 0);
+  const card = (c: ScoreCard, hero = false) => (
+    <Card key={c.id} c={c} now={now} myTeamId={board.my_team_id} talk={talk} rivalry={rivalry}
+          onShare={onShare} hero={hero} game={gameOf(p, c)} byes={p.byes} />
+  );
+
+  return (
+    <>
+      <header className="po-head">
+        <span className="eyebrow" data-tone="gold">Playoffs · Week {board.week}</span>
+        <h2 className="po-head__title">{weekTitle(p)}</h2>
+        <p className="po-head__line">{weekLine(p)}</p>
+      </header>
+
+      {myBye && (
+        <article className="sb po-bye" data-hero="true" data-mine="true">
+          <span className="eyebrow" data-tone="gold">Your week off</span>
+          <ByeRow bye={myBye} line={byeLine(myBye, board.matchups, p)} hero />
+        </article>
+      )}
+
+      {mine && card(mine, true)}
+
+      {(bracket.length > 0 || otherByes.length > 0) && (
+        <section className="sb-rest" aria-label="The bracket">
+          <div className="room__head">
+            <span className="eyebrow" data-tone="gold">The bracket</span>
+            <span className="eyebrow">{games} game{games === 1 ? "" : "s"}</span>
+          </div>
+          <div className="sb-list">
+            {bracket.map((c) => card(c))}
+            {otherByes.map((b) => (
+              <div key={b.team_id} className="po-bye po-bye--row">
+                <ByeRow bye={b} line={byeLine(b, board.matchups, p)} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {consolation.length > 0 && (
+        <section className="sb-rest po-consolation" aria-label="Consolation">
+          <div className="room__head">
+            <span className="eyebrow">Consolation</span>
+            <span className="eyebrow">for pride</span>
+          </div>
+          <div className="sb-list">{consolation.map((c) => card(c))}</div>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Final first, then by the higher seed in each game. */
+function order(g: PlayoffGame | null): number {
+  const rank = { final: 0, semifinal: 1, quarterfinal: 1, third: 2, consolation: 3 } as const;
+  return g ? rank[g.round] * 100 + (g.home_seed ?? 99) : 999;
+}
+
+function ByeRow({ bye, line, hero = false }: { bye: ByeTeam; line: string; hero?: boolean }) {
+  return (
+    <div className="po-bye__row">
+      <TeamLink id={bye.team_id} name={bye.name} mine={false} className="sb__who tdoor">
+        <Seal name={bye.name} src={crestUrl(bye.logo_path)} mine={false} size={hero ? 40 : 28} />
+        <span className="sb__id">
+          <b><span className="sb__seed num">{bye.seed}</span>{bye.name}</b>
+          <i>{bye.manager_name ?? ""}</i>
+        </span>
+      </TeamLink>
+      <p className="po-bye__line">{line}</p>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ card -- */
 
-function Card({ c, now, myTeamId, talk, rivalry, onShare, hero = false }: {
+function Card({ c, now, myTeamId, talk, rivalry, onShare, hero = false, game = null, byes = [] }: {
   c: ScoreCard;
   now: number;
   myTeamId: string | null;
@@ -86,6 +203,9 @@ function Card({ c, now, myTeamId, talk, rivalry, onShare, hero = false }: {
   rivalry?: (c: ScoreCard) => React.ReactNode;
   onShare?: (c: ScoreCard) => void;
   hero?: boolean;
+  /** The playoff round and seeds, when this is a playoff game. */
+  game?: PlayoffGame | null;
+  byes?: ByeTeam[];
 }) {
   const [open, setOpen] = useState(false);
   const state = cardState(c);
@@ -100,10 +220,15 @@ function Card({ c, now, myTeamId, talk, rivalry, onShare, hero = false }: {
   const lead = { home: ahead === "home", away: ahead === "away" };
 
   return (
-    <article className="sb" data-hero={hero} data-mine={c.mine} data-state={state}>
+    <article className="sb" data-hero={hero} data-mine={c.mine} data-state={state} data-round={game?.round}>
+      {/* Its own line, above the chip: on a phone the chip needs the whole
+          row, and the round is the first thing to read anyway. */}
+      {game && <span className="sb__round" data-round={game.round}>{roundName(game.round)}</span>}
       <header className="sb__top">
         <StateChip state={state} c={c} now={now} />
-        {hero && c.mine && <span className="eyebrow" data-tone="gold">Your table</span>}
+        {hero && c.mine && <span className="eyebrow" data-tone="gold">
+          {game ? (inBracket(game) ? "Your game" : "Your table") : "Your table"}
+        </span>}
         {/* The list view is a scroll of every game; the full-screen matchup is
             one of them at a time, lineup already open, reachable from here and
             from the ticker or its own dropdown once you're on it. */}
@@ -134,14 +259,18 @@ function Card({ c, now, myTeamId, talk, rivalry, onShare, hero = false }: {
       </header>
 
       <div className="sb__sides">
-        <Side s={c.away} lead={lead.away} hero={hero} state={state} lineups={lineups} />
+        <Side s={c.away} lead={lead.away} hero={hero} state={state} lineups={lineups} seed={game?.away_seed} />
         <span className="sb__vs" aria-hidden>vs</span>
-        <Side s={c.home} lead={lead.home} hero={hero} state={state} lineups={lineups} />
+        <Side s={c.home} lead={lead.home} hero={hero} state={state} lineups={lineups} seed={game?.home_seed} />
       </div>
 
       {lineups && <Odds c={c} odds={odds} state={state} />}
 
       <p className="sb__line">{cardLine(c, myTeamId)}</p>
+
+      {/* What the game is worth. Above the rivalry, because in December this
+          is the sentence that matters. */}
+      {game && <p className="sb__stakes" data-round={game.round}>{stakesLine(game, byes)}</p>}
 
       {/* Directly under the sentence about today's game, because it is the
           same sentence about every other time these two have played. */}
@@ -191,8 +320,10 @@ function Card({ c, now, myTeamId, talk, rivalry, onShare, hero = false }: {
 
 /* ------------------------------------------------------------------ side -- */
 
-function Side({ s, lead, hero, state, lineups }: {
+function Side({ s, lead, hero, state, lineups, seed }: {
   s: ScoreSide; lead: boolean; hero: boolean; state: string; lineups: boolean;
+  /** Playoff seed, printed ahead of the name. */
+  seed?: number | null;
 }) {
   const shown = useCountUp(Number(s.points));
   const proj = projectedFinal(s);
@@ -206,7 +337,7 @@ function Side({ s, lead, hero, state, lineups }: {
       <TeamLink id={s.team_id} name={s.name} mine={s.mine} className="sb__who tdoor">
         <Seal name={s.name} src={crestUrl(s.logo_path)} mine={s.mine} size={hero ? 40 : 28} />
         <span className="sb__id">
-          <b>{s.name}</b>
+          <b>{seed ? <span className="sb__seed num">{seed}</span> : null}{s.name}</b>
           <i>
             {s.manager_name ? `${s.manager_name} · ` : ""}
             {s.wins}–{s.losses}{s.ties ? `–${s.ties}` : ""}
