@@ -114,9 +114,14 @@ function PlayoffBoard({ board, p, mine, rest, now, talk, rivalry, onShare }: {
   const bracket = rest
     .filter((c) => inBracket(gameOf(p, c)))
     .sort((a, b) => order(gameOf(p, a)) - order(gameOf(p, b)));
-  const consolation = rest.filter((c) => !inBracket(gameOf(p, c)));
+  // The Turd Bowl first, best round first; the exhibitions after it.
+  const consolation = rest
+    .filter((c) => !inBracket(gameOf(p, c)))
+    .sort((a, b) => turdOrder(gameOf(p, a)) - turdOrder(gameOf(p, b)));
+  const turdWeek = consolation.some((c) => !!gameOf(p, c)?.turd_round);
   const myBye = p.byes.find((b) => b.team_id === board.my_team_id) ?? null;
-  const otherByes = p.byes.filter((b) => b !== myBye);
+  const otherByes = p.byes.filter((b) => b !== myBye && (b.bracket ?? "winners") === "winners");
+  const turdByes = p.byes.filter((b) => b !== myBye && b.bracket === "turd");
   // Counted across the whole week, your own game included, so the number
   // means "games left in the bracket" and not "games below this line".
   const games = bracket.length + (mine && inBracket(gameOf(p, mine)) ? 1 : 0);
@@ -160,16 +165,29 @@ function PlayoffBoard({ board, p, mine, rest, now, talk, rivalry, onShare }: {
       )}
 
       {consolation.length > 0 && (
-        <section className="sb-rest po-consolation" aria-label="Consolation">
+        <section className="sb-rest po-consolation" aria-label={turdWeek ? "Turd Bowl" : "Consolation"}>
           <div className="room__head">
-            <span className="eyebrow">Consolation</span>
-            <span className="eyebrow">for pride</span>
+            <span className="eyebrow">{turdWeek ? "Turd Bowl" : "Consolation"}</span>
+            <span className="eyebrow">{turdWeek ? "for seventh" : "for pride"}</span>
           </div>
-          <div className="sb-list">{consolation.map((c) => card(c))}</div>
+          <div className="sb-list">
+            {consolation.map((c) => card(c))}
+            {turdByes.map((b) => (
+              <div key={b.team_id} className="po-bye po-bye--row" data-turd="true">
+                <ByeRow bye={b} line={byeLine(b, board.matchups, p)} />
+              </div>
+            ))}
+          </div>
         </section>
       )}
     </>
   );
+}
+
+/** Turd Bowl games by round, latest round first; exhibitions last. */
+function turdOrder(g: PlayoffGame | null): number {
+  const rank = { final: 0, semifinal: 1, quarterfinal: 2 } as const;
+  return g?.turd_round ? rank[g.turd_round] * 100 + (g.home_seed ?? 99) : 999;
 }
 
 /** Final first, then by the higher seed in each game. */
@@ -223,7 +241,7 @@ function Card({ c, now, myTeamId, talk, rivalry, onShare, hero = false, game = n
     <article className="sb" data-hero={hero} data-mine={c.mine} data-state={state} data-round={game?.round}>
       {/* Its own line, above the chip: on a phone the chip needs the whole
           row, and the round is the first thing to read anyway. */}
-      {game && <span className="sb__round" data-round={game.round}>{roundName(game.round)}</span>}
+      {game && <span className="sb__round" data-round={game.round} data-turd={!!game.turd_round}>{roundName(game.round, game.turd_round)}</span>}
       <header className="sb__top">
         <StateChip state={state} c={c} now={now} />
         {hero && c.mine && <span className="eyebrow" data-tone="gold">

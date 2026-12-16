@@ -15,7 +15,15 @@ import type { ScoreCard } from "@/lib/scoreboard";
 
 export type Round = "quarterfinal" | "semifinal" | "final" | "third" | "consolation";
 
-export type PlayoffGame = { round: Round; home_seed: number | null; away_seed: number | null };
+export type TurdRound = "quarterfinal" | "semifinal" | "final";
+
+export type PlayoffGame = {
+  round: Round;
+  /** Set on the consolation games that are the Turd Bowl, the 7–12 bracket for seventh. */
+  turd_round?: TurdRound | null;
+  home_seed: number | null;
+  away_seed: number | null;
+};
 
 export type ByeTeam = {
   team_id: string;
@@ -23,6 +31,8 @@ export type ByeTeam = {
   manager_name: string | null;
   logo_path: string | null;
   seed: number;
+  /** Which bracket the bye is in. Absent from older payloads: the title bracket. */
+  bracket?: "winners" | "turd";
 };
 
 /** Shape of ff_playoff_week(league, week). */
@@ -41,7 +51,10 @@ export const gameOf = (p: PlayoffWeek | null | undefined, c: ScoreCard): Playoff
 export const inBracket = (g: PlayoffGame | null) => !!g && g.round !== "consolation";
 
 /** The round's name on a card. */
-export function roundName(r: Round): string {
+export function roundName(r: Round, turd?: TurdRound | null): string {
+  if (r === "consolation" && turd) {
+    return turd === "final" ? "Turd Bowl final" : turd === "semifinal" ? "Turd Bowl semifinal" : "Turd Bowl";
+  }
   switch (r) {
     case "quarterfinal": return "Quarterfinal";
     case "semifinal": return "Semifinal";
@@ -102,10 +115,22 @@ const seedTag = (n: number | null | undefined) => (n ? `(${n})` : "");
  * Nacua Matata" lands in a way "advances" does not.
  */
 export function stakesLine(g: PlayoffGame, byes: ByeTeam[]): string {
+  if (g.round === "consolation" && g.turd_round) {
+    switch (g.turd_round) {
+      case "quarterfinal": return "Turd Bowl: win and you play on for seventh. Lose and the season is over.";
+      case "semifinal": {
+        const waiting = byes.find((b) => b.bracket === "turd");
+        return waiting
+          ? `Turd Bowl: winner gets ${seedTag(waiting.seed)} ${waiting.name} for seventh place.`
+          : "Turd Bowl: winner plays for seventh place.";
+      }
+      case "final": return "The Turd Bowl final. Winner finishes seventh.";
+    }
+  }
   switch (g.round) {
     case "quarterfinal": {
       // Fixed bracket: 1 waits on 4–5, 2 on 3–6.
-      const waiting = byes.find((b) => b.seed === (g.home_seed === 4 ? 1 : 2));
+      const waiting = byes.find((b) => (b.bracket ?? "winners") === "winners" && b.seed === (g.home_seed === 4 ? 1 : 2));
       return waiting
         ? `Winner gets ${seedTag(waiting.seed)} ${waiting.name} in the semifinals. Loser is done.`
         : "Winner goes to the semifinals. Loser is done.";
@@ -113,7 +138,7 @@ export function stakesLine(g: PlayoffGame, byes: ByeTeam[]): string {
     case "semifinal": return "Winner plays for the title. Loser plays for third.";
     case "final": return "Winner takes the Steakhouse title.";
     case "third": return "For third place.";
-    case "consolation": return "Out of the bracket. This one is for pride.";
+    case "consolation": return "Exhibition. Counts for nothing.";
   }
 }
 
@@ -122,6 +147,12 @@ export function stakesLine(g: PlayoffGame, byes: ByeTeam[]): string {
  * cards, so the names are the ones on the board.
  */
 export function byeLine(bye: ByeTeam, cards: ScoreCard[], p: PlayoffWeek): string {
+  if (bye.bracket === "turd") {
+    const semi = cards.find((c) => gameOf(p, c)?.turd_round === "semifinal");
+    return semi
+      ? `Turd Bowl bye. Gets the winner of ${semi.home.name} vs ${semi.away.name} for seventh.`
+      : "Turd Bowl bye. Plays for seventh next week.";
+  }
   const feeder = cards.find((c) => {
     const g = gameOf(p, c);
     return g?.round === "quarterfinal" && g.home_seed === (bye.seed === 1 ? 4 : 3);

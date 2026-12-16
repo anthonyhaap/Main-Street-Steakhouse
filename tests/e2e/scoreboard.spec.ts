@@ -247,10 +247,54 @@ test("a quarterfinal week reads like one", async ({ page }) => {
   await expect(byes.first()).toContainText("Tomahawk Club");
   await expect(byes.first()).toContainText("Gets the winner of (4) Gridiron Butchers vs (5) Prime Cut.");
 
-  // And the game that counts for nothing is set apart and says so.
-  const consolation = page.locator("section[aria-label='Consolation'] .sb");
-  await expect(consolation).toHaveCount(1);
-  await expect(consolation.locator(".sb__stakes")).toHaveText("Out of the bracket. This one is for pride.");
+  // And the teams that missed the cut are set apart, in the Turd Bowl.
+  const turd = page.locator("section[aria-label='Turd Bowl'] .sb");
+  await expect(turd).toHaveCount(1);
+  await expect(turd.locator(".sb__round")).toHaveText("Turd Bowl");
+  await expect(turd.locator(".sb__stakes")).toHaveText(
+    "Turd Bowl: win and you play on for seventh. Lose and the season is over.");
+
+  expect(errors).toEqual([]);
+});
+
+test("the playoff page draws both brackets, projected and real", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/preview/playoffs");
+
+  // November: no bracket yet, so it is the standings' bracket, and says so.
+  await page.getByRole("button", { name: "November", exact: true }).click();
+  await expect(page.getByText("If the season ended today")).toBeVisible();
+  const qf = page.locator("section[aria-label='Quarterfinals']");
+  await expect(qf.locator(".bk__game")).toHaveCount(2);
+  await expect(qf.locator(".bk__bye")).toHaveCount(2);
+  await expect(qf.locator(".bk__game").first().locator(".bk__seed")).toHaveText(["3", "6"]);
+
+  // Semifinal Sunday: the first round is decided, the 4–5 winner is in with the 1.
+  await page.getByRole("button", { name: "Semifinal Sunday", exact: true }).click();
+  const sf = page.locator("section[aria-label='Semifinals'] .bk__game");
+  await expect(sf).toHaveCount(2);
+  await expect(sf.first()).toContainText("Prime Cut");
+  await expect(sf.first()).toContainText("Wagyu Warriors");
+  await expect(sf.first()).toHaveAttribute("href", /\/matchups\/s1\?week=16/);
+  // The final is not set yet, and says who it will be.
+  await expect(page.locator("section[aria-label='Championship'] .bk__row[data-empty='true']").first())
+    .toContainText("Winner of");
+
+  // The Turd Bowl: the best first-round winner sits out the semifinal.
+  await page.getByRole("tab", { name: "Turd Bowl" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Turd Bowl");
+  const tsf = page.locator("section[aria-label='Semifinal']");
+  await expect(tsf.locator(".bk__bye")).toContainText("Ribeye Rebellion");
+  await expect(tsf.locator(".bk__game")).toContainText("Flank Steak Fury");
+
+  // It's over: a champion, and a seventh-place finisher.
+  await page.getByRole("button", { name: "It's over", exact: true }).click();
+  await expect(page.locator(".bk__winner")).toContainText("Seventh place");
+  await expect(page.locator(".bk__winner")).toContainText("Ground Round");
+  await page.getByRole("tab", { name: "Playoffs" }).click();
+  await expect(page.locator(".bk__winner")).toContainText("Champion");
+  await expect(page.locator(".bk__winner")).toContainText("Dry Aged Dynasty");
 
   expect(errors).toEqual([]);
 });
