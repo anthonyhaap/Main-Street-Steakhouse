@@ -20,6 +20,7 @@ import { scoreCardText, shareOrigin } from "@/lib/share";
 import type { WeekRivalries } from "@/lib/history";
 import { loadCareerEvents } from "@/lib/sunday-load";
 import { rivalrySundays, type CareerEvent } from "@/lib/sundayline";
+import { pendingLine, type PlayoffWeek } from "@/lib/playoffweek";
 
 /**
  * The Sunday board.
@@ -107,6 +108,21 @@ export default function MatchupsPage() {
     return () => { live = false; };
   }, [ready, week]);
 
+  // Rounds, seeds and byes. Fetched once per week, outside the poll: a round
+  // never changes once the week is built, and the board polls every fifteen
+  // seconds on a Sunday. Carried with its week, like the rivalries. A failure
+  // is a regular-looking board, never a broken one.
+  const [playoffs, setPlayoffs] = useState<PlayoffWeek | null>(null);
+  const regularWeeks = Number((league?.settings as { regular_season_weeks?: number })?.regular_season_weeks ?? 14);
+  useEffect(() => {
+    if (!ready || week === null || week <= regularWeeks) return;
+    let live = true;
+    void supabaseBrowser()
+      .rpc("ff_playoff_week", { p_league_id: LEAGUE_ID, p_week: week })
+      .then(({ data }) => { if (live) setPlayoffs((data as PlayoffWeek) ?? null); });
+    return () => { live = false; };
+  }, [ready, week, regularWeeks]);
+
   // Every stored lead change, comeback and monster game, for the rivalry
   // cards' Sunday line. All-time, so not per week; but unlike the records it
   // moves during the games, so it rides the same realtime signal as the board.
@@ -162,7 +178,8 @@ export default function MatchupsPage() {
   }, [shown, league?.name, toast]);
 
   const clock = now || (shown ? new Date(shown.now).getTime() : 0);
-  const weeks = Number((league?.settings as { regular_season_weeks?: number })?.regular_season_weeks ?? 14) + 3;
+  const weeks = regularWeeks + 3;
+  const shownPlayoffs = shown && playoffs?.week === shown.week ? playoffs : null;
 
   return (
     <>
@@ -173,7 +190,8 @@ export default function MatchupsPage() {
           <div className="scroll" style={{ overflowX: "auto", overflowY: "hidden", paddingBottom: 2 }}>
             <div className="segmented" style={{ width: "max-content" }}>
               {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => (
-                <button key={w} className="segmented__opt num" data-on={w === week} onClick={() => setWeek(w)}>
+                <button key={w} className="segmented__opt num" data-on={w === week} data-playoff={w > regularWeeks}
+                        title={w > regularWeeks ? "Playoffs" : undefined} onClick={() => setWeek(w)}>
                   {w}
                 </button>
               ))}
@@ -209,7 +227,8 @@ export default function MatchupsPage() {
           {shown && shown.matchups.length === 0 && (
             <div className="card">
               <div className="empty">
-                No matchups for week {shown.week} yet.<br />The schedule posts after the draft.
+                No matchups for week {shown.week} yet.<br />
+                {pendingLine(shown.week, regularWeeks) ?? "The schedule posts after the draft."}
               </div>
             </div>
           )}
@@ -245,6 +264,7 @@ export default function MatchupsPage() {
             }}>
               <Scoreboard
                 board={shown}
+                playoffs={shownPlayoffs}
                 now={clock}
                 talk={(c) => <MatchupTalk card={c} now={clock} onPosted={refetch} />}
                 onShare={(c) => void share(c)}

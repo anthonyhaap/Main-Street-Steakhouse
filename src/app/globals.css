@@ -3222,6 +3222,136 @@ html[data-curtain="1"] .tt [data-i="7"] { animation-delay: 1.06s; }
   line-height: 1.45;
 }
 
+/* --- the playoffs ------------------------------------------------------- */
+/* December dresses the same cards: a gold rule along the top of every bracket
+   game, the round named in the corner, seeds ahead of names, and the
+   consolation tables set back so they never read as a season on the line. */
+.po-head { display: grid; gap: 6px; padding: var(--s2) 0 var(--s1); }
+.po-head__title {
+  margin: 0; font: 500 var(--t-title)/1.05 var(--serif); letter-spacing: -0.01em; color: var(--wine);
+}
+.po-head__line { margin: 0; font: 400 var(--t-body)/1.5 var(--serif); color: var(--muted); max-width: 56ch; }
+
+.sb[data-round="quarterfinal"], .sb[data-round="semifinal"],
+.sb[data-round="final"], .sb[data-round="third"] {
+  border-top: 3px solid var(--gold-lit);
+}
+.sb[data-round="final"] {
+  background: linear-gradient(180deg, var(--gold-haze), var(--ink-1) 140px);
+  border-color: var(--gold-dim);
+  border-top-color: var(--gold-lit);
+}
+.sb[data-round="consolation"] { background: var(--ink-2); box-shadow: none; }
+.sb[data-round="consolation"] .sb__line { color: var(--muted); }
+
+.sb__round {
+  font: 700 var(--t-micro) var(--sans); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--gold); white-space: nowrap; margin-bottom: calc(-1 * var(--s2));
+}
+.sb__round[data-round="final"] { color: var(--wine); }
+.sb__round[data-round="consolation"] { color: var(--dim); }
+
+.sb__seed {
+  display: inline-block; min-width: 1.6em; margin-right: 6px; padding: 0 5px;
+  border-radius: 999px; background: var(--gold-wash); color: var(--gold);
+  font: 700 var(--t-micro)/1.6 var(--sans); text-align: center; vertical-align: 2px;
+}
+
+.sb__stakes {
+  margin: 0; font-size: var(--t-small); font-weight: 600; color: var(--gold);
+}
+.sb__stakes[data-round="final"] { color: var(--wine); }
+.sb__stakes[data-round="consolation"] { color: var(--dim); font-weight: 500; }
+
+.po-bye { display: grid; gap: var(--s3); }
+.po-bye--row {
+  padding: var(--s3) var(--s5); border: 1px dashed var(--gold-dim); border-radius: var(--r);
+  background: var(--gold-haze);
+}
+.po-bye__row { display: grid; gap: 6px; }
+.po-bye__line { margin: 0; font: 400 var(--t-small)/1.5 var(--serif); color: var(--muted); }
+.po-bye[data-hero="true"] .po-bye__line { font-size: var(--t-body); color: var(--cream); }
+
+.po-consolation { opacity: 0.92; }
+
+/* --- the playoff page ---------------------------------------------------- */
+.po-page h1.po-head__title { font-size: var(--t-hero); }
+
+.bk {
+  display: grid; gap: var(--s5);
+  grid-template-columns: 1fr;
+}
+@media (min-width: 900px) {
+  .bk { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+}
+.bk__round { display: grid; gap: var(--s3); }
+.bk__round-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); }
+
+.bk__game {
+  display: grid; gap: 2px; padding: var(--s2) var(--s3);
+  background: var(--ink-1); border: 1px solid var(--rule); border-radius: var(--r);
+  border-top: 3px solid var(--gold-lit); box-shadow: var(--shadow-1);
+  color: inherit; text-decoration: none; position: relative;
+}
+a.bk__game:hover { border-color: var(--gold-dim); border-top-color: var(--gold-lit); }
+.bk__game[data-state="projected"] { border-style: dashed; border-top-style: solid; box-shadow: none; background: var(--ink-0); }
+.bk[data-side="turd"] .bk__game { border-top-color: var(--dim); }
+.bk__label {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--s2);
+  font: 700 var(--t-micro) var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim);
+  padding: 2px 0 4px;
+}
+.bk__state {
+  margin-left: auto;
+  font: 700 var(--t-nano) var(--sans); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-1); background: var(--wine); padding: 2px 6px; border-radius: 999px;
+}
+
+.bk__row {
+  display: grid; grid-template-columns: 1.7em 24px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 40px;
+}
+.bk__row[data-empty="true"] { grid-template-columns: 1.7em minmax(0, 1fr); color: var(--dim); }
+.bk__row[data-empty="true"] .bk__name { font: italic 400 var(--t-small) var(--serif); }
+.bk__seed {
+  font: 700 var(--t-micro)/1.6 var(--sans); text-align: center; border-radius: 999px;
+  background: var(--gold-wash); color: var(--gold);
+}
+.bk__row[data-empty="true"] .bk__seed { background: none; border: 1px dashed var(--rule-hard); min-height: 1.6em; }
+.bk__name { min-width: 0; display: grid; }
+.bk__name b {
+  font-weight: 600; font-size: var(--t-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bk__name i { font-style: normal; font-size: var(--t-micro); color: var(--dim); }
+.bk__pts { font-weight: 600; font-size: var(--t-body); color: var(--muted); }
+.bk__row[data-won="true"] .bk__name b, .bk__row[data-won="true"] .bk__pts { color: var(--gold); }
+.bk__row[data-won="false"] { opacity: 0.55; }
+.bk__row[data-mine="true"] .bk__name b { color: var(--wine); }
+
+.bk__bye {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s3);
+  padding: var(--s2) var(--s3); border: 1px dashed var(--gold-dim); border-radius: var(--r);
+  background: var(--gold-haze);
+}
+.bk[data-side="turd"] .bk__bye { border-color: var(--rule-hard); background: var(--ink-2); }
+.bk__bye-tag {
+  font: 700 var(--t-micro) var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold);
+}
+
+.bk__winner {
+  display: flex; align-items: center; gap: var(--s3);
+  padding: var(--s4) var(--s5); border-radius: var(--r-lg);
+  background: linear-gradient(135deg, var(--gold-wash), var(--ink-1));
+  border: 1px solid var(--gold-dim); color: var(--gold);
+}
+.bk__winner[data-side="turd"] { background: var(--ink-2); border-color: var(--rule-hard); color: var(--muted); }
+.bk__winner > div { display: grid; gap: 2px; min-width: 0; }
+.bk__winner-name { font: 500 var(--t-title)/1.05 var(--serif); color: var(--wine); }
+.bk__winner-who { font-style: normal; font-size: var(--t-small); color: var(--dim); }
+
+/* The week strip: playoff weeks carry the gold. */
+.segmented__opt[data-playoff="true"]:not([data-on="true"]) { color: var(--gold); font-weight: 700; }
+
 /* --- the stat strip ----------------------------------------------------- */
 .sb__strip {
   display: grid;

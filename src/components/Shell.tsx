@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, BarChart3, ChevronDown, CircleDollarSign, Crown, Home, Landmark, LogOut, Megaphone, MessageCircle, Newspaper, Radio, Shield, Smartphone, Swords, Target, UtensilsCrossed, X } from "lucide-react";
+import { ArrowLeftRight, BarChart3, ChevronDown, CircleDollarSign, Crown, Home, Landmark, LogOut, Megaphone, MessageCircle, Newspaper, Radio, Shield, Smartphone, Swords, Target, Trophy, UtensilsCrossed, X } from "lucide-react";
 import { useStandalone } from "@/lib/install";
 import { useCrests, useSession } from "@/lib/session";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -80,6 +80,7 @@ const NAV: NavItem[] = [
   { href: "/matchups",     label: "Matchups",     Icon: Radio },
   { href: "/team",         label: "My Team",      Icon: Shield },
   { href: "/standings",    label: "Standings",    Icon: BarChart3 },
+  { href: "/playoffs",     label: "Playoffs",     Icon: Trophy },
   { href: "/pickem",       label: "Pick'em",      Icon: Target },
   { href: "/transactions", label: "Transactions", Icon: ArrowLeftRight },
   { href: "/challenges",   label: "Challenges",   Icon: CircleDollarSign },
@@ -97,11 +98,11 @@ const LEAGUE_PAGES: NavItem[] = [
 /**
  * The phone's tab bar is its own list, not the first four of the desktop nav.
  *
- * Four tabs: Home, the Game Center, My Team and League. The lineup and the
- * afternoon's games are what a manager reaches for from anywhere, so both
- * hold a tab every day — the game center no longer borrows My Team's slot
- * while football is on, which left the lineup a menu away at the one moment
- * a late scratch made it urgent. Its red dot still says when games are live.
+ * Four tabs: Home, Playoffs, My Team and League. Playoffs took the Game
+ * Center's slot: it is the bracket as the standings stand in November and the
+ * real one in December, which is the question a manager carries all autumn.
+ * The Game Center moved into the League sheet, and its red dot moved with it —
+ * onto the League tab, so "football is on" still shows from anywhere.
  *
  * Matchups and Chat left the bar for the League sheet (the button at the
  * end), beside League Home, Standings and every other room. Chat's unread
@@ -116,9 +117,9 @@ const LEAGUE_PAGES: NavItem[] = [
 const GAME_CENTER: NavItem = { href: "/sunday", label: "Game Center", Icon: Radio, live: true };
 
 const PHONE_TABS: NavItem[] = [
-  { href: "/",     label: "Home",    Icon: Home },
-  GAME_CENTER,
-  { href: "/team", label: "My Team", Icon: Shield },
+  { href: "/",         label: "Home",     Icon: Home },
+  { href: "/playoffs", label: "Playoffs", Icon: Trophy },
+  { href: "/team",     label: "My Team",  Icon: Shield },
 ];
 
 /**
@@ -393,6 +394,8 @@ export function TopBar({ status }: { status?: WireStatus }) {
         >
           <Crown strokeWidth={1.75} />
           <span>League</span>
+          {/* The Game Center is in this sheet; its red dot rides here. */}
+          {nflLive && <i className="nav__live nav__live--tab" aria-label="NFL games live now" />}
           {/* Chat lives in the League sheet now; its unread count shows here. */}
           {(counts?.chat ?? 0) > 0 && (
             <span className="tabbar__badge" aria-label={`${counts!.chat} unread in Chat`}>{counts!.chat > 99 ? "99+" : counts!.chat}</span>
@@ -416,6 +419,7 @@ export function TopBar({ status }: { status?: WireStatus }) {
                   <Link href={GAME_CENTER.href} className="qa__btn" data-on={isOn(path, GAME_CENTER.href)} onClick={close}>
                     <Radio strokeWidth={1.75} />
                     Game Center
+                    {nflLive && <i className="nav__live" aria-label="NFL games live now" />}
                   </Link>
                 )}
                 {sheetLeague.map(({ href, label, Icon, badge }) => (

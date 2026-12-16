@@ -172,14 +172,16 @@ test("Watch NFL RedZone links out and embeds nothing", async ({ page }) => {
 test("the game center is reachable from any screen", async ({ page }, info) => {
   await page.goto("/preview/tonight");
   if (info.project.name === "mobile") {
-    // A phone: Home (the crest), the game center, My Team and League — every day.
+    // A phone: Home (the crest), Playoffs, My Team and League — every day.
+    // The game center is one tap into the League sheet.
     const bar = page.locator(".tabbar");
-    await expect(bar.locator(".tabbar__item")).toHaveText(["", "Game Center", "My Team", "League"]);
+    await expect(bar.locator(".tabbar__item")).toHaveText(["", "Playoffs", "My Team", "League"]);
     await expect(bar.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     await expect(bar.getByRole("link", { name: "Home" }).locator(".mark__seal")).toBeVisible();
     const mine = bar.getByRole("link", { name: /My Team/ });
     await expect(mine).toHaveAttribute("href", "/team");
-    await expect(bar.getByRole("link", { name: /Game Center/ })).toHaveAttribute("href", "/sunday");
+    await expect(bar.getByRole("link", { name: /Playoffs/ })).toHaveAttribute("href", "/playoffs");
+    await expect(bar.getByRole("link", { name: /Game Center/ })).toHaveCount(0);
     expect((await mine.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     // Matchups and Chat left the bar for the League sheet, with Standings;
     // the top bar's menu opens the same sheet.
@@ -192,8 +194,9 @@ test("the game center is reachable from any screen", async ({ page }, info) => {
     await expect(sheet.getByRole("link", { name: "Standings" })).toHaveAttribute("href", "/standings");
     // The old League Home page is gone: everything on it lives on these pages.
     await expect(sheet.getByRole("link", { name: "League Home" })).toHaveCount(0);
+    await expect(sheet.getByRole("link", { name: /^Game Center/ })).toHaveAttribute("href", "/sunday");
     // A tab is never repeated in the sheet.
-    await expect(sheet.getByRole("link", { name: "Game Center" })).toHaveCount(0);
+    await expect(sheet.getByRole("link", { name: "Playoffs" })).toHaveCount(0);
     await expect(sheet.getByRole("link", { name: "My Team" })).toHaveCount(0);
     // Sign-out lives here now: the phone has no top bar to carry it.
     await expect(sheet.getByRole("button", { name: "Sign out" })).toBeVisible();
@@ -207,19 +210,23 @@ test("the game center is reachable from any screen", async ({ page }, info) => {
   }
 });
 
-test("while football is on, the game center wears the red dot and My Team keeps its tab", async ({ page }, info) => {
+test("while football is on, the League tab and the game center wear the red dot", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "the tab bar is a phone's");
   // useNflLive's question, answered: three games in progress.
   await page.route("**/rest/v1/nfl_games**", (route) =>
     route.fulfill({ status: 200, headers: { "content-range": "0-0/3", "access-control-expose-headers": "content-range" }, body: "" }));
   await page.goto("/preview/tonight");
   const bar = page.locator(".tabbar");
-  const gc = bar.getByRole("link", { name: /Game Center/ });
-  await expect(gc).toHaveAttribute("href", "/sunday");
-  await expect(gc.getByLabel("NFL games live now")).toBeVisible();
-  // The lineup is not traded away for the game center any more.
+  // The game center lives in the League sheet, so the dot rides the League tab.
+  const league = bar.getByRole("button", { name: /League/ });
+  await expect(league.getByLabel("NFL games live now")).toBeAttached();
   await expect(bar.getByRole("link", { name: /My Team/ })).toHaveAttribute("href", "/team");
-  await expect(bar.locator(".tabbar__item")).toHaveText(["", "Game Center", "My Team", "League"]);
+  await expect(bar.locator(".tabbar__item")).toHaveText(["", "Playoffs", "My Team", "League"]);
+  await league.click();
+  const gc = page.getByRole("dialog").getByRole("link", { name: /^Game Center/ });
+  await expect(gc).toHaveAttribute("href", "/sunday");
+  await expect(gc.getByLabel("NFL games live now")).toBeAttached();
+  await league.click();
   // Every label fits on the narrowest phone the app supports.
   await page.setViewportSize({ width: 320, height: 640 });
   const clipped = await bar.locator(".tabbar__item > span").evaluateAll((els) =>
